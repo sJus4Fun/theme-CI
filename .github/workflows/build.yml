@@ -16,6 +16,10 @@ on:
         type: string
         default: ''
         description: 'Optional panel backend URL (e.g., https://dash.customer.com)'
+      config_json:
+        type: string
+        default: '{}'
+        description: 'JSON overrides for public/config.json'
 
 env:
   UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
@@ -47,6 +51,21 @@ jobs:
           echo "VITE_PANEL_TYPE=tiyunzong" >> .env
           if [ -n "${{ inputs.panel_url }}" ]; then
             echo "VITE_API_BASE_URL=${{ inputs.panel_url }}" >> .env
+          fi
+
+      - name: Inject config.json
+        run: |
+          if [ "${{ inputs.config_json }}" != '{}' ]; then
+            echo '${{ inputs.config_json }}' > /tmp/config-overrides.json
+            node -e "
+              const base = require('./public/config.json');
+              const overrides = require('/tmp/config-overrides.json');
+              const merged = { ...base, ...overrides };
+              require('fs').writeFileSync('./public/config.json', JSON.stringify(merged, null, 2));
+              console.log('config.json merged');
+            "
+          else
+            echo 'No config overrides, using default config.json'
           fi
 
       - name: Build
