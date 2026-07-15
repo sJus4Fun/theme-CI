@@ -52,9 +52,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Obfuscate
-        run: node scripts/obfuscate.js
-
       - name: Upload Artifact
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@v6
@@ -69,6 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Callback with artifact IDs
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -78,7 +76,7 @@ jobs:
           RUN_ID="${{ github.run_id }}"
 
           ARTIFACTS=$(gh api "/repos/sJus4Fun/theme-CI/actions/runs/${RUN_ID}/artifacts" \
-            --jq '.artifacts | map({key: .name, value: (.id | tostring)}) | from_entries')
+            --jq '.artifacts | map({key: .name, value: (.id | tostring)}) | from_entries' || echo "{}")
 
           echo "Artifacts: $ARTIFACTS"
 
