@@ -1,0 +1,88 @@
+name: Build
+on:
+  workflow_dispatch:
+    inputs:
+      upload-artifact:
+        type: boolean
+        default: true
+      tag-name:
+        type: string
+        default: "draft"
+      customer_domain:
+        type: string
+        required: true
+        description: 'Customer domain for the theme (e.g., customer.com)'
+      panel_url:
+        type: string
+        default: ''
+        description: 'Optional panel backend URL (e.g., https://dash.customer.com)'
+
+env:
+  UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
+  TAG_NAME: "${{ inputs.tag-name }}"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout source
+        uses: actions/checkout@v6
+        with:
+          repository: sJus4Fun/p2a-theme
+          token: ${{ secrets.PRIVATE_SOURCE_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write customer config
+        run: |
+          echo "VITE_CUSTOMER_DOMAIN=${{ inputs.customer_domain }}" >> .env
+          echo "VITE_ENABLE_MOCK=false" >> .env
+          echo "VITE_PANEL_TYPE=tiyunzong" >> .env
+          if [ -n "${{ inputs.panel_url }}" ]; then
+            echo "VITE_API_BASE_URL=${{ inputs.panel_url }}" >> .env
+          fi
+
+      - name: Build
+        run: npm run build
+
+      - name: Obfuscate
+        run: node scripts/obfuscate.js
+
+      - name: Upload Artifact
+        if: env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: theme-dist-${{ inputs.tag-name }}
+          path: dist/
+          retention-days: 7
+
+  callback:
+    if: ${{ always() && needs.build.result != 'skipped' }}
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Callback with artifact IDs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          CONCLUSION="${{ needs.build.result }}"
+          RUN_ID="${{ github.run_id }}"
+
+          ARTIFACTS=$(gh api "/repos/sJus4Fun/theme-CI/actions/runs/${RUN_ID}/artifacts" \
+            --jq '.artifacts | map({key: .name, value: (.id | tostring)}) | from_entries')
+
+          echo "Artifacts: $ARTIFACTS"
+
+          curl -s -X POST "${BACKEND_URL}/api/build/theme/callback" \
+            -H "Content-Type: application/json" \
+            -d "{\"conclusion\":\"${CONCLUSION}\",\"run_id\":\"${RUN_ID}\",\"tag_name\":\"${TAG_NAME}\",\"artifacts\":${ARTIFACTS}}" \
+            -w "\nCallback: %{http_code}" || echo "Callback failed"
