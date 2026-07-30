@@ -101,10 +101,16 @@ jobs:
                 }
               }
 
+              if (!merged.downloads) merged.downloads = { official: [] };
               for (const [snake, platform] of Object.entries(downloadMap)) {
-                if (overrides[snake] && merged.downloads?.official) {
-                  const entry = merged.downloads.official.find((d) => d.platform === platform);
-                  if (entry) entry.url = overrides[snake];
+                if (overrides[snake]) {
+                  let entry = merged.downloads.official.find((d) => d.platform === platform);
+                  if (!entry) {
+                    entry = { platform, url: overrides[snake], tutorialUrl: '' };
+                    merged.downloads.official.push(entry);
+                  } else {
+                    entry.url = overrides[snake];
+                  }
                 }
               }
 
