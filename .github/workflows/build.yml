@@ -16,6 +16,10 @@ on:
         type: string
         default: ''
         description: 'Optional panel backend URL (e.g., https://dash.customer.com)'
+      panel_type:
+        type: string
+        default: 'xboard'
+        description: 'Panel type (xboard, v2board, wyx2685)'
       config_json:
         type: string
         default: '{}'
@@ -48,7 +52,7 @@ jobs:
         run: |
           echo "VITE_CUSTOMER_DOMAIN=${{ inputs.customer_domain }}" >> .env
           echo "VITE_ENABLE_MOCK=false" >> .env
-          echo "VITE_PANEL_TYPE=xboard" >> .env
+          echo "VITE_PANEL_TYPE=${{ inputs.panel_type }}" >> .env
           if [ -n "${{ inputs.panel_url }}" ]; then
             echo "VITE_API_BASE_URL=${{ inputs.panel_url }}" >> .env
           fi
