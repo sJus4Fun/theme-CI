@@ -64,7 +64,56 @@ jobs:
             node -e "
               const base = require('./public/config.json');
               const overrides = require('/tmp/config-overrides.json');
-              const merged = { ...base, ...overrides };
+
+              // Map snake_case keys to camelCase and deep-merge
+              function toCamel(k) {
+                return k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+              }
+
+              const fieldMap = {
+                app_name: 'appName',
+                crisp_website_id: 'crispWebsiteId',
+                layout_mode: 'layoutMode',
+              };
+
+              const telegramMap = {
+                telegram_contact: { url: 'telegramContactUrl', label: 'telegramContactLabel', labelVal: '联系客服', prefix: 'https://t.me/' },
+                telegram_group: { url: 'telegramGroupUrl', label: 'telegramGroupLabel', labelVal: '官方群组' },
+                telegram_channel: { url: 'telegramChannelUrl', label: 'telegramChannelLabel', labelVal: '频道通知' },
+              };
+
+              const downloadMap = {
+                download_url_android: 'android',
+                download_url_ios: 'ios',
+                download_url_windows: 'windows',
+                download_url_macos: 'macos',
+              };
+
+              const merged = { ...base };
+
+              // 1. Simple field mapping
+              for (const [snake, camel] of Object.entries(fieldMap)) {
+                if (overrides[snake]) merged[camel] = overrides[snake];
+              }
+
+              // 2. Telegram support (nested object)
+              if (!merged.support) merged.support = {};
+              for (const [snake, targets] of Object.entries(telegramMap)) {
+                if (overrides[snake]) {
+                  const val = (targets.prefix || '') + overrides[snake];
+                  merged.support[targets.url] = val;
+                  merged.support[targets.label] = targets.labelVal;
+                }
+              }
+
+              // 3. Download links
+              for (const [snake, platform] of Object.entries(downloadMap)) {
+                if (overrides[snake] && merged.downloads?.official) {
+                  const entry = merged.downloads.official.find((d) => d.platform === platform);
+                  if (entry) entry.url = overrides[snake];
+                }
+              }
+
               require('fs').writeFileSync('./public/config.json', JSON.stringify(merged, null, 2));
               console.log('config.json merged');
             "
