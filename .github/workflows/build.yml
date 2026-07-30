@@ -58,17 +58,14 @@ jobs:
           fi
 
       - name: Inject config.json
+        env:
+          CONFIG_JSON: ${{ inputs.config_json }}
         run: |
-          if [ "${{ inputs.config_json }}" != '{}' ]; then
-            echo '${{ inputs.config_json }}' > /tmp/config-overrides.json
+          if [ "$CONFIG_JSON" != '{}' ]; then
+            echo "$CONFIG_JSON" > /tmp/config-overrides.json
             node -e "
               const base = require('./public/config.json');
               const overrides = require('/tmp/config-overrides.json');
-
-              // Map snake_case keys to camelCase and deep-merge
-              function toCamel(k) {
-                return k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-              }
 
               const fieldMap = {
                 app_name: 'appName',
@@ -91,12 +88,10 @@ jobs:
 
               const merged = { ...base };
 
-              // 1. Simple field mapping
               for (const [snake, camel] of Object.entries(fieldMap)) {
                 if (overrides[snake]) merged[camel] = overrides[snake];
               }
 
-              // 2. Telegram support (nested object)
               if (!merged.support) merged.support = {};
               for (const [snake, targets] of Object.entries(telegramMap)) {
                 if (overrides[snake]) {
@@ -106,7 +101,6 @@ jobs:
                 }
               }
 
-              // 3. Download links
               for (const [snake, platform] of Object.entries(downloadMap)) {
                 if (overrides[snake] && merged.downloads?.official) {
                   const entry = merged.downloads.official.find((d) => d.platform === platform);
